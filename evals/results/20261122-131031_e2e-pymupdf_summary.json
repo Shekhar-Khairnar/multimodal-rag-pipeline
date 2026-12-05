@@ -1,0 +1,110 @@
+{
+  "label": "e2e-pymupdf",
+  "timestamp": "2026-11-22T13:10:31",
+  "config": {
+    "k": 3,
+    "retrieval_only": false,
+    "hybrid_search": true,
+    "rerank": true,
+    "retrieval_candidates": 20,
+    "query_rewrite": true,
+    "corrective_retry": true,
+    "retry_score_threshold": 0.2,
+    "groundedness_check": true,
+    "reranker_model": "mixedbread-ai/mxbai-rerank-base-v1",
+    "expand_tables": true,
+    "text_model": "thinkingmachines/inkling-2-mini",
+    "vision_model": "thinkingmachines/inkling-2-mini",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "overall": {
+    "n": 51,
+    "recall": 0.979,
+    "mrr": 0.903,
+    "latency_p50": 2.74,
+    "accuracy": 0.98,
+    "tokens": 170336,
+    "search_retries": 5,
+    "revisions": 0,
+    "not_grounded": 0
+  },
+  "by_category": {
+    "chart": {
+      "n": 8,
+      "recall": 1.0,
+      "mrr": 0.938,
+      "latency_p50": 2.6,
+      "accuracy": 1.0,
+      "tokens": 31776,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "cross_document": {
+      "n": 5,
+      "recall": 1.0,
+      "mrr": 0.8,
+      "latency_p50": 3.57,
+      "accuracy": 1.0,
+      "tokens": 28072,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "diagram": {
+      "n": 5,
+      "recall": 1.0,
+      "mrr": 0.8,
+      "latency_p50": 2.77,
+      "accuracy": 1.0,
+      "tokens": 20518,
+      "search_retries": 2,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "follow_up": {
+      "n": 3,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 2.69,
+      "accuracy": 1.0,
+      "tokens": 9292,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "table": {
+      "n": 12,
+      "recall": 1.0,
+      "mrr": 0.903,
+      "latency_p50": 2.39,
+      "accuracy": 1.0,
+      "tokens": 30016,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "text": {
+      "n": 15,
+      "recall": 0.933,
+      "mrr": 0.933,
+      "latency_p50": 2.77,
+      "accuracy": 0.933,
+      "tokens": 40898,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "unanswerable": {
+      "n": 3,
+      "recall": null,
+      "mrr": null,
+      "latency_p50": 3.1,
+      "accuracy": 1.0,
+      "tokens": 9764,
+      "search_retries": 3,
+      "revisions": 0,
+      "not_grounded": 0
+    }
+  }
+}

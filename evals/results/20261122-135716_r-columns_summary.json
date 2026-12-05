@@ -1,0 +1,70 @@
+{
+  "label": "r-columns",
+  "timestamp": "2026-11-22T13:57:16",
+  "config": {
+    "k": 3,
+    "retrieval_only": true,
+    "hybrid_search": true,
+    "rerank": true,
+    "retrieval_candidates": 20,
+    "query_rewrite": false,
+    "corrective_retry": true,
+    "retry_score_threshold": 0.2,
+    "groundedness_check": true,
+    "reranker_model": "mixedbread-ai/mxbai-rerank-base-v1",
+    "expand_tables": true,
+    "text_model": "thinkingmachines/inkling-2-mini",
+    "vision_model": "thinkingmachines/inkling-2-mini",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "overall": {
+    "n": 51,
+    "recall": 0.92,
+    "mrr": 0.896,
+    "latency_p50": 0.138
+  },
+  "by_category": {
+    "chart": {
+      "n": 8,
+      "recall": 1.0,
+      "mrr": 0.938,
+      "latency_p50": 0.133
+    },
+    "cross_document": {
+      "n": 5,
+      "recall": 0.5,
+      "mrr": 0.7,
+      "latency_p50": 0.137
+    },
+    "diagram": {
+      "n": 5,
+      "recall": 1.0,
+      "mrr": 0.8,
+      "latency_p50": 0.155
+    },
+    "follow_up": {
+      "n": 3,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.116
+    },
+    "table": {
+      "n": 12,
+      "recall": 0.889,
+      "mrr": 0.833,
+      "latency_p50": 0.137
+    },
+    "text": {
+      "n": 15,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.145
+    },
+    "unanswerable": {
+      "n": 3,
+      "recall": null,
+      "mrr": null,
+      "latency_p50": 0.117
+    }
+  }
+}

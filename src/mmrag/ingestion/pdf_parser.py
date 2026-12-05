@@ -40,6 +40,14 @@ ROWS_PER_CHUNK = 3
 # a boundary still appears whole in one of the two chunks.
 TEXT_SPLITTER = RecursiveCharacterTextSplitter(chunk_size=700, chunk_overlap=100)
 
+# A page counts as two-column when at least this share of its text lies entirely
+# on each side of the page center (single-column pages are close to 0).
+MIN_COLUMN_SHARE = 0.25
+
+# Default text flags, minus ligature preservation: "ﬁ" is returned as "fi",
+# so words like "fiscal" match keyword search.
+TEXT_FLAGS = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
+
 
 def _inside(bbox, rect) -> bool:
     """True if the center of bbox lies inside rect.
@@ -74,6 +82,40 @@ def _markdown(header, rows) -> str:
     return "\n".join("| " + " | ".join(row) + " |" for row in all_rows)
 
 
+def _is_two_column(blocks, page_width: float) -> bool:
+    """True if a large share of the text lies entirely left and entirely right of the page center.
+
+    On a single-column page, most paragraphs cross the center line. On a
+    two-column page, almost none do.
+    """
+    center = page_width / 2
+    total = sum(len(b[4]) for b in blocks) or 1
+    left = sum(len(b[4]) for b in blocks if b[2] <= center)
+    right = sum(len(b[4]) for b in blocks if b[0] >= center)
+    return left / total >= MIN_COLUMN_SHARE and right / total >= MIN_COLUMN_SHARE
+
+
+def _column_order(blocks, page_width: float) -> list:
+    """Reorder top-to-bottom blocks so the left column is read before the right column.
+
+    A block that crosses the center (a title or a full-width paragraph) ends the
+    current column section: the columns above it are read first, then the block.
+    A paragraph that continues from the bottom of the left column to the top of
+    the right column becomes two neighboring blocks, so it stays in one chunk.
+    """
+    center = page_width / 2
+    ordered, left, right = [], [], []
+    for block in blocks:
+        if block[2] <= center:
+            left.append(block)
+        elif block[0] >= center:
+            right.append(block)
+        else:  # full width
+            ordered += left + right + [block]
+            left, right = [], []
+    return ordered + left + right
+
+
 def doc_metadata(pdf: pymupdf.Document, path: Path) -> dict:
     """Metadata shared by every chunk from one PDF.
 
@@ -86,6 +128,46 @@ def doc_metadata(pdf: pymupdf.Document, path: Path) -> dict:
     return {"source": path.name, "doc_id": doc_id, "doc_title": title}
 
 
+def table_documents(header: list[str], rows: list[list[str]], meta: dict, page_no: int, table_no: int) -> list[Document]:
+    """Split one table into small row groups, each carrying the whole table (small-to-big retrieval)."""
+    table_id = f"{meta['doc_id']}::p{page_no}::t{table_no}"
+    full_table = f'Table from "{meta["doc_title"]}", page {page_no} (all {len(rows)} rows):\n' + _markdown(header, rows)
+
+    docs = []
+    for start in range(0, len(rows), ROWS_PER_CHUNK):  # repeat the header in each row group
+        chunk_rows = rows[start : start + ROWS_PER_CHUNK]
+        end = start + len(chunk_rows)
+        label = f'Table from "{meta["doc_title"]}", page {page_no} (rows {start + 1}-{end} of {len(rows)}):'
+        docs.append(Document(
+            page_content=label + "\n" + _markdown(header, chunk_rows),
+            metadata={
+                **meta,
+                "page": page_no,
+                "modality": "table",
+                "chunk_id": f"{table_id}::r{start + 1}",
+                "parent_id": table_id,
+                "parent_content": full_table,
+            },
+        ))
+    return docs
+
+
+def text_documents(paragraphs: list[str], meta: dict, page_no: int) -> list[Document]:
+    """Split a page's paragraphs (in reading order) into overlapping text chunks."""
+    docs = []
+    for i, chunk in enumerate(TEXT_SPLITTER.split_text("\n".join(paragraphs))):
+        docs.append(Document(
+            page_content=f'From "{meta["doc_title"]}", page {page_no}:\n{chunk}',
+            metadata={
+                **meta,
+                "page": page_no,
+                "modality": "text",
+                "chunk_id": f"{meta['doc_id']}::p{page_no}::text{i}",
+            },
+        ))
+    return docs
+
+
 def parse_page(page: pymupdf.Page, meta: dict, exclude: list | None = None) -> list[Document]:
     """Return the text and table Documents for one page.
 
@@ -93,9 +175,12 @@ def parse_page(page: pymupdf.Page, meta: dict, exclude: list | None = None) -> l
     exclude: rectangles (e.g. charts from image_utils.extract_visuals) whose
              text should not be included in the narrative text. Table areas
              are excluded automatically.
+
+    Text is read top to bottom. On two-column pages, the left column is read
+    before the right column (see _column_order).
     """
     page_no = page.number + 1  # PyMuPDF pages are 0-indexed
-    words = page.get_text("words")
+    words = page.get_text("words", flags=TEXT_FLAGS)
     skip_regions = list(exclude or [])
     docs = []
 
@@ -107,51 +192,21 @@ def parse_page(page: pymupdf.Page, meta: dict, exclude: list | None = None) -> l
         rows = [[_cell_text(words, cell) for cell in row.cells] for row in table.rows]
         if not table.header.external:
             rows = rows[1:]  # the header is also the first row of the table
-
-        # The whole table, sent to the LLM in place of a matched row group (small-to-big retrieval).
-        table_id = f"{meta['doc_id']}::p{page_no}::t{table_no}"
-        full_table = f'Table from "{meta["doc_title"]}", page {page_no} (all {len(rows)} rows):\n' + _markdown(header, rows)
-
-        # Split into small row groups for search, repeating the header in each.
-        for start in range(0, len(rows), ROWS_PER_CHUNK):
-            chunk_rows = rows[start : start + ROWS_PER_CHUNK]
-            end = start + len(chunk_rows)
-            label = f'Table from "{meta["doc_title"]}", page {page_no} (rows {start + 1}-{end} of {len(rows)}):'
-
-            docs.append(Document(
-                page_content=label + "\n" + _markdown(header, chunk_rows),
-                metadata={
-                    **meta,
-                    "page": page_no,
-                    "modality": "table",
-                    "chunk_id": f"{table_id}::r{start + 1}",
-                    "parent_id": table_id,
-                    "parent_content": full_table,
-                },
-            ))
+        docs.extend(table_documents(header, rows, meta, page_no, table_no))
 
     # 2. Narrative text: text blocks (roughly paragraphs) outside tables and excluded regions.
     #    Block tuple: (x0, y0, x1, y1, text, block_no, block_type); block_type 0 = text, 1 = image.
-    paragraphs = []
-    for block in page.get_text("blocks", sort=True):  # sort=True gives reading order
-        is_text = block[6] == 0
-        in_skipped_area = any(_inside(block[:4], region) for region in skip_regions)
-        if is_text and not in_skipped_area:
-            paragraphs.append(block[4].strip())
+    blocks = [
+        b for b in page.get_text("blocks", sort=True, flags=TEXT_FLAGS)  # sort=True: top to bottom
+        if b[6] == 0 and not any(_inside(b[:4], region) for region in skip_regions)
+    ]
+    if _is_two_column(blocks, page.rect.width):
+        blocks = _column_order(blocks, page.rect.width)
 
-    text_docs = []
-    for i, chunk in enumerate(TEXT_SPLITTER.split_text("\n".join(paragraphs))):
-        text_docs.append(Document(
-            page_content=f'From "{meta["doc_title"]}", page {page_no}:\n{chunk}',
-            metadata={
-                **meta,
-                "page": page_no,
-                "modality": "text",
-                "chunk_id": f"{meta['doc_id']}::p{page_no}::text{i}",
-            },
-        ))
-
-    return text_docs + docs
+    # Justified lines with wide word spacing come back split into one word per line,
+    # each ending in a space ("recycling \npartner \n"); join those back into one line.
+    paragraphs = [b[4].replace(" \n", " ").strip() for b in blocks]
+    return text_documents(paragraphs, meta, page_no) + docs
 
 
 def parse_pdf(pdf_path) -> list[Document]:

@@ -1,0 +1,70 @@
+{
+  "label": "r-pymupdf",
+  "timestamp": "2026-11-22T13:06:36",
+  "config": {
+    "k": 3,
+    "retrieval_only": true,
+    "hybrid_search": true,
+    "rerank": true,
+    "retrieval_candidates": 20,
+    "query_rewrite": false,
+    "corrective_retry": true,
+    "retry_score_threshold": 0.2,
+    "groundedness_check": true,
+    "reranker_model": "mixedbread-ai/mxbai-rerank-base-v1",
+    "expand_tables": true,
+    "text_model": "thinkingmachines/inkling-2-mini",
+    "vision_model": "thinkingmachines/inkling-2-mini",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "overall": {
+    "n": 51,
+    "recall": 0.92,
+    "mrr": 0.892,
+    "latency_p50": 0.147
+  },
+  "by_category": {
+    "chart": {
+      "n": 8,
+      "recall": 1.0,
+      "mrr": 0.938,
+      "latency_p50": 0.123
+    },
+    "cross_document": {
+      "n": 5,
+      "recall": 0.5,
+      "mrr": 0.7,
+      "latency_p50": 0.116
+    },
+    "diagram": {
+      "n": 5,
+      "recall": 1.0,
+      "mrr": 0.8,
+      "latency_p50": 0.154
+    },
+    "follow_up": {
+      "n": 3,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.118
+    },
+    "table": {
+      "n": 12,
+      "recall": 0.972,
+      "mrr": 0.903,
+      "latency_p50": 0.157
+    },
+    "text": {
+      "n": 15,
+      "recall": 0.933,
+      "mrr": 0.933,
+      "latency_p50": 0.142
+    },
+    "unanswerable": {
+      "n": 3,
+      "recall": null,
+      "mrr": null,
+      "latency_p50": 0.142
+    }
+  }
+}
