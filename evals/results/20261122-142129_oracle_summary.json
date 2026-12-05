@@ -1,0 +1,108 @@
+{
+  "label": "oracle",
+  "timestamp": "2026-11-22T14:21:29",
+  "config": {
+    "mode": "oracle",
+    "k": 3,
+    "judge_runs": 3,
+    "hybrid_search": true,
+    "rerank": true,
+    "retrieval_candidates": 20,
+    "query_rewrite": true,
+    "corrective_retry": true,
+    "retry_score_threshold": 0.2,
+    "groundedness_check": true,
+    "reranker_model": "mixedbread-ai/mxbai-rerank-base-v1",
+    "expand_tables": true,
+    "text_model": "thinkingmachines/inkling-2-mini",
+    "vision_model": "thinkingmachines/inkling-2-mini",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "overall": {
+    "n": 48,
+    "indexed": 1.0,
+    "recall": 1.0,
+    "mrr": 1.0,
+    "latency_p50": 0.72,
+    "accuracy": 0.938,
+    "tokens": 37080,
+    "failure_stages": {
+      "generation": 3
+    },
+    "judge_consistency": 0.978
+  },
+  "by_category": {
+    "chart": {
+      "n": 8,
+      "indexed": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.838,
+      "accuracy": 0.875,
+      "tokens": 9452,
+      "failure_stages": {
+        "generation": 1
+      },
+      "judge_consistency": 1.0
+    },
+    "cross_document": {
+      "n": 5,
+      "indexed": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.808,
+      "accuracy": 1.0,
+      "tokens": 4769,
+      "failure_stages": {},
+      "judge_consistency": 1.0
+    },
+    "diagram": {
+      "n": 5,
+      "indexed": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.744,
+      "accuracy": 0.8,
+      "tokens": 5768,
+      "failure_stages": {
+        "generation": 1
+      },
+      "judge_consistency": 0.8
+    },
+    "follow_up": {
+      "n": 3,
+      "indexed": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.613,
+      "accuracy": 1.0,
+      "tokens": 2521,
+      "failure_stages": {},
+      "judge_consistency": 1.0
+    },
+    "table": {
+      "n": 12,
+      "indexed": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.621,
+      "accuracy": 0.917,
+      "tokens": 6775,
+      "failure_stages": {
+        "generation": 1
+      },
+      "judge_consistency": 1.0
+    },
+    "text": {
+      "n": 15,
+      "indexed": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 0.651,
+      "accuracy": 1.0,
+      "tokens": 7795,
+      "failure_stages": {},
+      "judge_consistency": 1.0
+    }
+  }
+}

@@ -43,6 +43,11 @@ def _load_index() -> tuple[BM25Okapi, list[Document]]:
     return BM25Okapi([tokenize(d.page_content) for d in docs]), docs
 
 
+def load_chunks() -> list[Document]:
+    """Every indexed chunk (copies). Used by evaluation to check what extraction produced."""
+    return [Document(page_content=d.page_content, metadata=dict(d.metadata)) for d in _load_index()[1]]
+
+
 def bm25_search(question: str, n: int) -> list[Document]:
     """Return the n chunks with the highest BM25 score, best first."""
     index, docs = _load_index()
