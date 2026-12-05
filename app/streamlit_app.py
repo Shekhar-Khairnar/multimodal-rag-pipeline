@@ -7,7 +7,7 @@ Run with:
 import streamlit as st
 
 from mmrag.config import PROJECT_ROOT, get_settings
-from mmrag.generation.rag import ask_rag
+from mmrag.generation.graph import ask_rag
 from mmrag.indexing.vectorstore import get_embeddings, get_index
 from mmrag.schemas import RAGResponse
 
@@ -33,8 +33,14 @@ def warm_up() -> None:
 def render_details(response: RAGResponse) -> None:
     """Show how an answer was produced: route, model, timings, tokens and sources."""
     route_color = "violet" if response.route == "visual" else "blue"
+    grounded_badge = {
+        True: ":green-badge[:material/verified: grounded]",
+        False: ":orange-badge[:material/warning: unsupported claims]",
+        None: ":gray-badge[not verified]",
+    }[response.grounded]
     badges = [
         f":{route_color}-badge[:material/alt_route: {response.route} route]",
+        grounded_badge,
         f":gray-badge[{response.model}]",
         f":gray-badge[:material/timer: {response.timings['total']}s]",
         f":gray-badge[{response.usage.get('total_tokens', '?')} tokens]",
@@ -46,9 +52,12 @@ def render_details(response: RAGResponse) -> None:
         queries = " · ".join(f"“{q}”" for q in response.search_queries)
         st.caption(f":material/manage_search: Searched for: {queries}")
 
+    if response.unsupported_claims:
+        st.caption(":material/warning: Not found in the sources: " + "; ".join(response.unsupported_claims))
+
     with st.expander(f"Sources ({len(response.sources)})", icon=":material/description:"):
-        t = response.timings
-        st.caption(f"Rewrite {t['rewrite']}s · Retrieval {t['retrieval']}s · Generation {t['generation']}s")
+        st.caption("Steps: " + " → ".join(response.steps))
+        st.caption(" · ".join(f"{name} {seconds}s" for name, seconds in response.timings.items()))
         for s in response.sources:
             with st.container(border=True):
                 st.markdown(

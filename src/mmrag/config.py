@@ -62,6 +62,14 @@ class Settings(BaseSettings):
     history_turns: int = 3  # previous question/answer pairs shown to the rewriter
     rewrite_timeout: int = 10  # seconds; on timeout, search with the original question
 
+    # --- Corrective steps (LangGraph workflow, at most one retry each) ---
+    corrective_retry: bool = True  # search again with new queries when evidence looks weak
+    # Best reranker score below this means the evidence is probably missing. Depends on the
+    # reranker model (scores here are 0-1); tuned on the eval set. Ignored when rerank is off.
+    retry_score_threshold: float = 0.2
+    groundedness_check: bool = True  # verify the answer's claims against the sources
+    check_timeout: int = 20  # seconds; on timeout the answer is returned unverified
+
     # --- Paths ---
     raw_data_dir: Path = PROJECT_ROOT / "data" / "raw"
     extracted_assets_dir: Path = PROJECT_ROOT / "data" / "extracted_assets"

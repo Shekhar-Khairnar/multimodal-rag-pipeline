@@ -30,6 +30,16 @@ Latest question: {question}
      difference or ratio of separate figures), return one short query per fact,
      at most {max_queries}."""
 
+# Used by the corrective retry, when the first search found only weak evidence.
+RETRY_PROMPT = """You prepare search queries for a document search system. Do not answer the question.
+
+Question: {question}
+Previous search queries, which found little relevant text: {failed}
+
+Write new search queries that could find the answer. Use different wording, synonyms or
+the full form of abbreviations, and split a question that combines separate figures into
+one query per fact. At most {max_queries} queries. Return the question unchanged."""
+
 
 class QueryPlan(BaseModel):
     question: str = Field(description="The latest question, rewritten to be standalone.")
@@ -43,8 +53,12 @@ def format_history(history: list[dict], turns: int) -> str:
     return "\n".join(lines) or "(no previous messages)"
 
 
-def plan_queries(question: str, history: list[dict] | None = None) -> tuple[QueryPlan, dict]:
+def plan_queries(
+    question: str, history: list[dict] | None = None, failed_queries: list[str] | None = None
+) -> tuple[QueryPlan, dict]:
     """Return the search plan and the token usage of the rewrite call.
+
+    failed_queries: set on a corrective retry; asks for different queries than these.
 
     Falls back to searching with the original question when rewriting is
     disabled, times out or returns nothing usable, so a slow model never
@@ -52,14 +66,19 @@ def plan_queries(question: str, history: list[dict] | None = None) -> tuple[Quer
     """
     settings = get_settings()
     fallback = QueryPlan(question=question, search_queries=[question])
-    if not settings.query_rewrite:
+    if not settings.query_rewrite and not failed_queries:
         return fallback, {}
 
-    prompt = REWRITE_PROMPT.format(
-        history=format_history(history or [], settings.history_turns),
-        question=question,
-        max_queries=settings.max_search_queries,
-    )
+    if failed_queries:
+        prompt = RETRY_PROMPT.format(
+            question=question, failed="; ".join(failed_queries), max_queries=settings.max_search_queries
+        )
+    else:
+        prompt = REWRITE_PROMPT.format(
+            history=format_history(history or [], settings.history_turns),
+            question=question,
+            max_queries=settings.max_search_queries,
+        )
     # include_raw=True keeps the raw reply so its token usage can be reported.
     chain = get_llm(settings.text_model, max_retries=0).with_structured_output(
         QueryPlan, method="json_schema", include_raw=True
@@ -72,9 +91,10 @@ def plan_queries(question: str, history: list[dict] | None = None) -> tuple[Quer
     plan, usage = result["parsed"], result["raw"].usage_metadata or {}
     if plan is None or not plan.search_queries:
         return fallback, usage
-    if len(plan.search_queries) == 1:
+    if len(plan.search_queries) == 1 and not failed_queries:
         # Single fact: search with the full question. Rerankers are trained on natural
-        # questions and score keyword-style queries worse.
+        # questions and score keyword-style queries worse. (Not on a retry, where the
+        # full question has already failed.)
         plan.search_queries = [plan.question]
     plan.search_queries = plan.search_queries[: settings.max_search_queries]
     return plan, usage

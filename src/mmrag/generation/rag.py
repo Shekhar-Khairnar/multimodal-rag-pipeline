@@ -1,4 +1,5 @@
-"""Retrieval-augmented question answering with modality routing.
+"""Building blocks for answer generation: modality routing, prompts with images, and
+the groundedness check. The workflow that connects them is in graph.py.
 
 Route selection:
   * "text":   no charts/figures were retrieved -> the text LLM answers from the context.
@@ -6,22 +7,34 @@ Route selection:
               AND the original images, so it can read values the summary may have missed.
 """
 
-import time
-
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel
 
 from mmrag.config import PROJECT_ROOT, get_settings
-from mmrag.generation.prompts import SYSTEM_PROMPT, USER_PROMPT
+from mmrag.generation.prompts import CHECK_PROMPT, CHECK_SYSTEM_PROMPT, USER_PROMPT
 from mmrag.ingestion.image_utils import image_to_data_uri
-from mmrag.llm import text_llm, vision_llm
-from mmrag.retrieval.query_rewriter import plan_queries
-from mmrag.retrieval.retriever import format_context, retrieve_many
-from mmrag.schemas import RAGResponse, Source
+from mmrag.llm import get_llm, invoke_hedged, text_llm, vision_llm
+from mmrag.retrieval.retriever import format_context
+from mmrag.schemas import Source
+
+
+class GroundingCheck(BaseModel):
+    grounded: bool
+    unsupported_claims: list[str]
 
 
 def choose_route(docs: list[Document]) -> str:
     return "visual" if any(d.metadata["modality"] == "visual" for d in docs) else "text"
+
+
+def route_llm(route: str) -> tuple[ChatOpenAI, str]:
+    """The model for a route, and its name."""
+    settings = get_settings()
+    if route == "visual":
+        return vision_llm(), settings.vision_model
+    return text_llm(), settings.text_model
 
 
 def build_message(question: str, docs: list[Document]) -> HumanMessage:
@@ -35,6 +48,28 @@ def build_message(question: str, docs: list[Document]) -> HumanMessage:
             content.append({"type": "image_url", "image_url": {"url": data_uri}})
 
     return HumanMessage(content=content)
+
+
+def check_grounding(question: str, docs: list[Document], answer: str, route: str) -> tuple[GroundingCheck | None, dict]:
+    """Ask the route's model whether every claim in the answer is supported by the sources.
+
+    The checker sees the same context and images as the answering model, so values
+    read from a chart are not wrongly flagged. Returns (None, {}) if the check fails
+    or times out, meaning "not verified".
+    """
+    settings = get_settings()
+    model = settings.vision_model if route == "visual" else settings.text_model
+    chain = get_llm(model, max_retries=0).with_structured_output(GroundingCheck, method="json_schema", include_raw=True)
+    messages = [
+        SystemMessage(CHECK_SYSTEM_PROMPT),
+        build_message(question, docs),
+        HumanMessage(CHECK_PROMPT.format(answer=answer)),
+    ]
+    try:
+        result = invoke_hedged(chain, messages, settings.llm_hedge_after, settings.check_timeout)
+    except Exception:  # timeout or API error
+        return None, {}
+    return result["parsed"], result["raw"].usage_metadata or {}
 
 
 def to_source(number: int, doc: Document) -> Source:
@@ -51,57 +86,6 @@ def to_source(number: int, doc: Document) -> Source:
     )
 
 
-def add_usage(*usages: dict) -> dict:
-    """Sum token counts from several LLM calls."""
-    keys = ("input_tokens", "output_tokens", "total_tokens")
-    return {key: sum(u.get(key, 0) for u in usages) for key in keys}
-
-
-def ask_rag(question: str, history: list[dict] | None = None, k: int | None = None) -> RAGResponse:
-    """Answer a question, using earlier chat messages to resolve follow-ups.
-
-    Steps: rewrite into search queries -> retrieve for each -> pick a route -> generate.
-    history: earlier messages as {"role": "user" | "assistant", "content": str}.
-    """
-    settings = get_settings()
-    times = [time.perf_counter()]
-
-    plan, rewrite_usage = plan_queries(question, history)
-    times.append(time.perf_counter())
-
-    docs = retrieve_many(plan.search_queries, k)
-    times.append(time.perf_counter())
-
-    route = choose_route(docs)
-    llm, model = (vision_llm(), settings.vision_model) if route == "visual" else (text_llm(), settings.text_model)
-    # The standalone question is answered, so the chat history is not needed here.
-    reply = llm.invoke([SystemMessage(SYSTEM_PROMPT), build_message(plan.question, docs)])
-    times.append(time.perf_counter())
-
-    return RAGResponse(
-        question=question,
-        rewritten_question=plan.question,
-        search_queries=plan.search_queries,
-        answer=reply.content.strip(),
-        route=route,
-        model=model,
-        sources=[to_source(i, d) for i, d in enumerate(docs, start=1)],
-        timings={
-            "rewrite": round(times[1] - times[0], 2),
-            "retrieval": round(times[2] - times[1], 2),
-            "generation": round(times[3] - times[2], 2),
-            "total": round(times[3] - times[0], 2),
-        },
-        usage=add_usage(rewrite_usage, reply.usage_metadata or {}),
-    )
-
-
-if __name__ == "__main__":
-    import sys
-
-    response = ask_rag(" ".join(sys.argv[1:]) or "Which campus region has the highest PUE?")
-    print(response.answer)
-    print(f"\nsearch queries={response.search_queries}")
-    print(f"route={response.route}  model={response.model}  timings={response.timings}")
-    for s in response.sources:
-        print(f"  [{s.number}] {s.score:.3f}  {s.modality:6}  p{s.page}  {s.source}")
+def token_counts(usage: dict) -> dict:
+    """Keep only the token totals from a model's usage report."""
+    return {key: usage.get(key, 0) for key in ("input_tokens", "output_tokens", "total_tokens")}

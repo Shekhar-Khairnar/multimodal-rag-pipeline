@@ -22,5 +22,8 @@ class RAGResponse(BaseModel):
     route: str  # "text" (text LLM) or "visual" (VLM with the original images)
     model: str
     sources: list[Source]
-    timings: dict[str, float]  # seconds: rewrite, retrieval, generation, total
-    usage: dict  # token counts summed over the rewrite and generation calls
+    grounded: bool | None = None  # groundedness check result; None = not checked or not verified
+    unsupported_claims: list[str] = []  # claims the check could not find in the sources
+    steps: list[str] = []  # workflow steps that ran, in order (e.g. a retry or a revision)
+    timings: dict[str, float]  # seconds per step, plus total
+    usage: dict  # token counts summed over all LLM calls

@@ -5,6 +5,7 @@ langchain-text-splitters
 langchain-openai
 langchain-huggingface
 langchain-pinecone
+langgraph
 
 # Vector store + embeddings
 pinecone

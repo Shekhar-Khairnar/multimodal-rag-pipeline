@@ -1,0 +1,110 @@
+{
+  "label": "e2e-graph",
+  "timestamp": "2026-11-22T01:12:38",
+  "config": {
+    "k": 3,
+    "retrieval_only": false,
+    "hybrid_search": true,
+    "rerank": true,
+    "retrieval_candidates": 20,
+    "query_rewrite": true,
+    "corrective_retry": true,
+    "retry_score_threshold": 0.2,
+    "groundedness_check": true,
+    "reranker_model": "mixedbread-ai/mxbai-rerank-base-v1",
+    "expand_tables": true,
+    "text_model": "thinkingmachines/inkling-2-mini",
+    "vision_model": "thinkingmachines/inkling-2-mini",
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "overall": {
+    "n": 41,
+    "recall": 0.991,
+    "mrr": 0.921,
+    "latency_p50": 10.4,
+    "accuracy": 0.976,
+    "tokens": 139458,
+    "search_retries": 5,
+    "revisions": 0,
+    "not_grounded": 0
+  },
+  "by_category": {
+    "chart": {
+      "n": 8,
+      "recall": 1.0,
+      "mrr": 0.938,
+      "latency_p50": 9.625,
+      "accuracy": 1.0,
+      "tokens": 30661,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "cross_document": {
+      "n": 5,
+      "recall": 1.0,
+      "mrr": 0.8,
+      "latency_p50": 31.54,
+      "accuracy": 1.0,
+      "tokens": 27458,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "diagram": {
+      "n": 5,
+      "recall": 1.0,
+      "mrr": 0.8,
+      "latency_p50": 23.57,
+      "accuracy": 1.0,
+      "tokens": 19214,
+      "search_retries": 2,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "follow_up": {
+      "n": 3,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 8.87,
+      "accuracy": 1.0,
+      "tokens": 7991,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "table": {
+      "n": 10,
+      "recall": 0.967,
+      "mrr": 0.95,
+      "latency_p50": 7.38,
+      "accuracy": 0.9,
+      "tokens": 22306,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "text": {
+      "n": 7,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "latency_p50": 6.46,
+      "accuracy": 1.0,
+      "tokens": 21279,
+      "search_retries": 0,
+      "revisions": 0,
+      "not_grounded": 0
+    },
+    "unanswerable": {
+      "n": 3,
+      "recall": null,
+      "mrr": null,
+      "latency_p50": 8.98,
+      "accuracy": 1.0,
+      "tokens": 10549,
+      "search_retries": 3,
+      "revisions": 0,
+      "not_grounded": 0
+    }
+  }
+}
